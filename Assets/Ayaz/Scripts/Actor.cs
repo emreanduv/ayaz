@@ -29,7 +29,7 @@ namespace Ayaz
         }
         static void BuildPistol(Transform holder)
         {
-            if (gunMetal == null) { gunMetal = Level.Flat(new Color(0.09f, 0.09f, 0.1f), 0.75f, 0.8f); gunGrip = Level.Flat(new Color(0.16f, 0.12f, 0.09f), 0.35f, 0f); }
+            if (gunMetal == null) { gunMetal = Level.Flat(new Color(0.32f, 0.33f, 0.35f), 0.8f, 0.9f); gunGrip = Level.Flat(new Color(0.16f, 0.12f, 0.09f), 0.35f, 0f); }
             Part(holder, new Vector3(0, 0.035f, 0.06f), new Vector3(0.032f, 0.034f, 0.2f), gunMetal, Vector3.zero);      // slide
             Part(holder, new Vector3(0, 0.012f, 0.05f), new Vector3(0.028f, 0.02f, 0.15f), gunMetal, Vector3.zero);      // frame
             Part(holder, new Vector3(0, -0.04f, -0.015f), new Vector3(0.03f, 0.1f, 0.045f), gunGrip, new Vector3(-14, 0, 0)); // grip
@@ -48,6 +48,7 @@ namespace Ayaz
             gun = new GameObject("gunHolder").transform;
             gun.SetParent(transform, false);
             BuildPistol(gun);
+            gun.localScale = Vector3.one * 1.35f;
             muzzle = new GameObject("muzzle").transform; muzzle.SetParent(gun, false); muzzle.localPosition = new Vector3(0, 0.035f, 0.17f);
             if (player)
             {
