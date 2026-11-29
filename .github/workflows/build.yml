@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   webgl:
     runs-on: ubuntu-latest
@@ -36,3 +39,17 @@ jobs:
         with:
           name: Ayaz-WebGL
           path: build/WebGL
+
+      - name: Publish playable build to the webgl branch
+        run: |
+          OUT=$(dirname $(find build/WebGL -name index.html | head -1))
+          echo "build dir: $OUT"; ls -la "$OUT"
+          sudo chown -R $USER build
+          cd "$OUT"
+          touch .nojekyll
+          git init -q -b webgl
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "WebGL build ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" webgl
