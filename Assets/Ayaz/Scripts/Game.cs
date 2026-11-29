@@ -41,6 +41,7 @@ namespace Ayaz
             Application.targetFrameRate = 60;
             QualitySettings.shadowDistance = 45f;
             BuildCamera();
+            gameObject.AddComponent<Sfx>();
             level = new GameObject("Level").AddComponent<Level>();
             level.BuildTunel();
             var surf = level.gameObject.AddComponent<NavMeshSurface>();
@@ -201,7 +202,7 @@ namespace Ayaz
 
         void PickLang(string l)
         {
-            Lang = l;
+            Lang = l; Sfx.I.StartAmbience();
             // rebuild texts in the chosen language
             Destroy(canvas.gameObject); var es = FindObjectOfType<EventSystem>(); if (es) Destroy(es.gameObject);
             BuildUI(); langPanel.SetActive(false); menuPanel.SetActive(true); state = "menu";
@@ -383,7 +384,7 @@ namespace Ayaz
         }
 
         // ---------- player ----------
-        float curSpeed;
+        float curSpeed, stepT;
         void UpdatePlayer(float dt, float rdt)
         {
             Vector2 mv = ReadMove();
@@ -418,7 +419,7 @@ namespace Ayaz
             if (diveT >= 0)
             {
                 diveT += dt; vel = diveDir * Mathf.Lerp(7f, 3f, diveT / 0.75f);
-                if (diveT > 0.85f) { diveT = -1f; if (!btOn) SetTimeScale(1f); }
+                if (diveT > 0.85f) { diveT = -1f; if (!btOn) { SetTimeScale(1f); Sfx.I.SlowMo(false); } }
             }
             else if (moving)
             {
@@ -427,6 +428,7 @@ namespace Ayaz
                 vel = dir.normalized * speed;
             }
             curSpeed = Mathf.Lerp(curSpeed, speed, dt * 10f);
+            if (curSpeed > 0.5f) { stepT -= dt * curSpeed / 2.2f; if (stepT <= 0) { stepT = 0.5f; Sfx.I.Play("step", 0.35f, Random.Range(0.85f, 1.1f)); } }
             player.cc.Move((vel + Vector3.down * 4f) * dt);
             player.Animate(curSpeed, lockT != null || reloadT >= 0 ? 1f : 0f, dt);
 
@@ -458,7 +460,7 @@ namespace Ayaz
         {
             if (state != "play") return;
             if (!btOn && bt < 10f) return;
-            btOn = !btOn; SetTimeScale(btOn ? 0.3f : 1f);
+            btOn = !btOn; SetTimeScale(btOn ? 0.3f : 1f); Sfx.I.SlowMo(btOn);
         }
 
         void Dive()
@@ -468,22 +470,22 @@ namespace Ayaz
             Vector3 d = f * moveVec.y + r * moveVec.x; if (d.sqrMagnitude < 0.01f) d = Quaternion.Euler(0, player.yaw, 0) * Vector3.back;
             diveDir = d.normalized; diveT = 0f;
             if (player.anim) player.anim.SetTrigger("Dive");
-            if (bt > 5f && !btOn) SetTimeScale(0.35f);
+            if (bt > 5f && !btOn) { SetTimeScale(0.35f); Sfx.I.SlowMo(true); }
         }
 
-        void Reload() { if (reloadT < 0 && mag < MagSize && state == "play") { reloadT = 0; if (player.anim) player.anim.SetTrigger("Reload"); } }
+        void Reload() { if (reloadT < 0 && mag < MagSize && state == "play") { reloadT = 0; Sfx.I.Play("reload", 0.8f); if (player.anim) player.anim.SetTrigger("Reload"); } }
 
         void DrinkTea()
         {
             if (tea <= 0 || player.hp >= player.maxHp || state != "play") return;
-            tea--; player.hp = Mathf.Min(player.maxHp, player.hp + 45); Msg(T("Bir çay iyi geldi", "A glass of tea helped"));
+            tea--; Sfx.I.Play("tea", 0.9f); player.hp = Mathf.Min(player.maxHp, player.hp + 45); Msg(T("Bir çay iyi geldi", "A glass of tea helped"));
         }
 
         // ---------- shooting ----------
         void Shoot(Actor a, Vector3 target, bool isPlayer)
         {
             a.fireCd = isPlayer ? 0.32f : Random.Range(0.9f, 1.6f);
-            if (isPlayer) mag--;
+            if (isPlayer) { mag--; Sfx.I.Play("shot", 0.9f); } else Sfx.I.At("eshot", a.transform.position, 1f);
             if (a.anim) a.anim.SetTrigger("Fire");
             Vector3 from = a.muzzle != null ? a.muzzle.position : a.Chest;
             Vector3 dir = (target - from).normalized;
@@ -495,7 +497,8 @@ namespace Ayaz
             {
                 end = hit.point;
                 var target2 = hit.collider.GetComponentInParent<Actor>();
-                if (target2 != null && !target2.dead && target2 != a) Damage(target2, isPlayer ? 34f : (a.kind == "heavy" ? 9f : 7f), dir);
+                if (target2 != null && !target2.dead && target2 != a) { Sfx.I.At("hit", hit.point, 0.8f); Damage(target2, isPlayer ? 34f : (a.kind == "heavy" ? 9f : 7f), dir); }
+                else if (Random.value < 0.3f) Sfx.I.At("ric", hit.point, 0.6f);
             }
             Tracer(from, end, isPlayer);
         }
@@ -512,7 +515,7 @@ namespace Ayaz
             t.hp -= d; t.alerted = true;
             if (t.hp <= 0)
             {
-                t.Die(); kills++; bt = Mathf.Min(100f, bt + 22f);
+                t.Die(); kills++; Sfx.I.At("thud", t.transform.position, 0.8f); bt = Mathf.Min(100f, bt + 22f);
                 Destroy(t.gameObject, mode == "free" ? 8f : 60f);
             }
         }
@@ -572,7 +575,7 @@ namespace Ayaz
                     if (s.msg != null) Msg(s.msg);
                     if (s.obj != null) obj = s.obj;
                     if (s.bt) bt = 100f;
-                    if (s.gate != null) level.OpenGate(s.gate);
+                    if (s.gate != null) { level.OpenGate(s.gate); Sfx.I.Play("gate", 0.9f); }
                     if (s.idle != null) foreach (var w in s.idle) Spawn(G(w[0], w[1]), w.Length > 2 ? "heavy" : "thug", false);
                     if (s.wave != null) foreach (var w in s.wave) Spawn(G(w[0], w[1]), w.Length > 2 ? "heavy" : "thug", true);
                     if (s.mark.HasValue) { marker = G(s.mark.Value.x, s.mark.Value.y); ShowMarker(marker.Value); }
