@@ -74,7 +74,8 @@ namespace Ayaz
             if (anim == null) return;
             anim.SetFloat("Speed", speed, 0.1f, dt);
             aimWeight = Mathf.MoveTowards(aimWeight, aim, dt * 6f);
-            anim.SetLayerWeight(1, aimWeight);
+            anim.SetBool("Aiming", aim > 0.5f);
+            anim.SetLayerWeight(1, 1f);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
         }
 
@@ -87,7 +88,7 @@ namespace Ayaz
                 gun.position = hand.position + transform.forward * 0.03f + Vector3.up * 0.01f;
                 // aiming: barrel along the character's forward; otherwise follow the hand loosely
                 Quaternion aimRot = Quaternion.LookRotation(transform.forward, Vector3.up);
-                gun.rotation = aimRot * Quaternion.Euler(Mathf.Lerp(65f, 0f, aimWeight), 0, 0);
+                gun.rotation = aimRot * Quaternion.Euler(Mathf.Lerp(35f, 0f, aimWeight), 0, 0);
             }
         }
 

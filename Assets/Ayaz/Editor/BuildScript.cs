@@ -169,6 +169,7 @@ namespace Ayaz.EditorTools
             ctrl.AddParameter("Fire", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("Reload", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("Dive", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("Aiming", AnimatorControllerParameterType.Bool);
             var sm = ctrl.layers[0].stateMachine;
             var loco = ctrl.CreateBlendTreeInController("Loco", out BlendTree tree, 0);
             tree.blendType = BlendTreeType.Simple1D; tree.blendParameter = "Speed"; tree.useAutomaticThresholds = false;
@@ -189,12 +190,15 @@ namespace Ayaz.EditorTools
             ctrl.AddLayer("Aim");
             var layers = ctrl.layers;
             layers[1].avatarMask = UpperMask();
-            layers[1].defaultWeight = 0f;
+            layers[1].defaultWeight = 1f;
             layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
             ctrl.layers = layers;
             var asm = ctrl.layers[1].stateMachine;
+            var hold = asm.AddState("Hold"); hold.motion = Clip("Pistol_Idle_Loop", "Pistol_Idle");
             var aim = asm.AddState("Aim"); aim.motion = Clip("Pistol_Aim_Neutral", "Pistol_Idle_Loop");
-            asm.defaultState = aim;
+            asm.defaultState = hold;
+            var ha = hold.AddTransition(aim); ha.AddCondition(AnimatorConditionMode.If, 0, "Aiming"); ha.duration = 0.12f; ha.hasExitTime = false;
+            var ah = aim.AddTransition(hold); ah.AddCondition(AnimatorConditionMode.IfNot, 0, "Aiming"); ah.duration = 0.25f; ah.hasExitTime = false;
             var shoot = asm.AddState("Shoot"); shoot.motion = Clip("Pistol_Shoot");
             var ts = aim.AddTransition(shoot); ts.AddCondition(AnimatorConditionMode.If, 0, "Fire"); ts.duration = 0.02f; ts.hasExitTime = false;
             var tb = shoot.AddTransition(aim); tb.hasExitTime = true; tb.exitTime = 0.6f; tb.duration = 0.08f;
