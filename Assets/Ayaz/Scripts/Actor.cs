@@ -16,7 +16,25 @@ namespace Ayaz
         public float yaw;
         public string kind = "thug";
         Transform hand;
-        static GameObject pistolPrefab;
+
+        // Procedural pistol: barrel along +Z, grip down. Reliable orientation and size on every character.
+        static Material gunMetal, gunGrip;
+        static void Part(Transform p, Vector3 pos, Vector3 size, Material m, Vector3 rot)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(g.GetComponent<Collider>());
+            g.transform.SetParent(p, false); g.transform.localPosition = pos; g.transform.localScale = size; g.transform.localEulerAngles = rot;
+            g.GetComponent<Renderer>().sharedMaterial = m;
+            g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        static void BuildPistol(Transform holder)
+        {
+            if (gunMetal == null) { gunMetal = Level.Flat(new Color(0.09f, 0.09f, 0.1f), 0.75f, 0.8f); gunGrip = Level.Flat(new Color(0.16f, 0.12f, 0.09f), 0.35f, 0f); }
+            Part(holder, new Vector3(0, 0.035f, 0.06f), new Vector3(0.032f, 0.034f, 0.2f), gunMetal, Vector3.zero);      // slide
+            Part(holder, new Vector3(0, 0.012f, 0.05f), new Vector3(0.028f, 0.02f, 0.15f), gunMetal, Vector3.zero);      // frame
+            Part(holder, new Vector3(0, -0.04f, -0.015f), new Vector3(0.03f, 0.1f, 0.045f), gunGrip, new Vector3(-14, 0, 0)); // grip
+            Part(holder, new Vector3(0, -0.008f, 0.03f), new Vector3(0.006f, 0.025f, 0.04f), gunMetal, Vector3.zero);    // trigger guard
+        }
 
         public void Setup(string look, bool player)
         {
@@ -27,27 +45,10 @@ namespace Ayaz
             anim = model.GetComponent<Animator>();
             if (anim == null) anim = model.GetComponentInChildren<Animator>();
             hand = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
-            if (pistolPrefab == null) pistolPrefab = Resources.Load<GameObject>("Chars/Pistol_1");
             gun = new GameObject("gunHolder").transform;
             gun.SetParent(transform, false);
-            if (pistolPrefab != null)
-            {
-                var g = Instantiate(pistolPrefab, gun);
-                // normalise the model: longest axis becomes the barrel (+z), length ~0.22 m
-                var rs = g.GetComponentsInChildren<Renderer>();
-                if (rs.Length > 0)
-                {
-                    var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
-                    Vector3 s = b.size; float L = Mathf.Max(s.x, Mathf.Max(s.y, s.z));
-                    g.transform.localScale = Vector3.one * (0.22f / Mathf.Max(0.001f, L));
-                    if (s.x >= s.y && s.x >= s.z) g.transform.localRotation = Quaternion.Euler(0, -90, 0);
-                    else if (s.y >= s.x && s.y >= s.z) g.transform.localRotation = Quaternion.Euler(90, 0, 0);
-                    var b2 = rs[0].bounds; foreach (var r in rs) b2.Encapsulate(r.bounds);
-                    g.transform.position += gun.position - b2.center;
-                }
-                foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
-            }
-            muzzle = new GameObject("muzzle").transform; muzzle.SetParent(gun, false); muzzle.localPosition = new Vector3(0, 0.03f, 0.13f);
+            BuildPistol(gun);
+            muzzle = new GameObject("muzzle").transform; muzzle.SetParent(gun, false); muzzle.localPosition = new Vector3(0, 0.035f, 0.17f);
             if (player)
             {
                 cc = gameObject.AddComponent<CharacterController>();
@@ -82,10 +83,10 @@ namespace Ayaz
             if (dead) { gun.gameObject.SetActive(false); return; }
             if (hand != null)
             {
-                gun.position = hand.position + transform.forward * 0.06f;
+                gun.position = hand.position + transform.forward * 0.03f + Vector3.up * 0.01f;
                 // aiming: barrel along the character's forward; otherwise follow the hand loosely
                 Quaternion aimRot = Quaternion.LookRotation(transform.forward, Vector3.up);
-                gun.rotation = aimWeight > 0.4f ? aimRot : hand.rotation * Quaternion.Euler(0, 90, 0);
+                gun.rotation = aimRot * Quaternion.Euler(Mathf.Lerp(65f, 0f, aimWeight), 0, 0);
             }
         }
 

@@ -69,7 +69,7 @@ namespace Ayaz.EditorTools
             var prof = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(prof, Res + "NoirProfile.asset");
             var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES);
-            var ca = prof.Add<ColorAdjustments>(true); ca.saturation.Override(-45f); ca.contrast.Override(18f); ca.postExposure.Override(0.35f);
+            var ca = prof.Add<ColorAdjustments>(true); ca.saturation.Override(-45f); ca.contrast.Override(18f); ca.postExposure.Override(0.75f);
             var bl = prof.Add<Bloom>(true); bl.intensity.Override(0.7f); bl.threshold.Override(1.05f); bl.scatter.Override(0.6f);
             var vg = prof.Add<Vignette>(true); vg.intensity.Override(0.36f); vg.smoothness.Override(0.45f);
             var fg = prof.Add<FilmGrain>(true); fg.intensity.Override(0.22f);

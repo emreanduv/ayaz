@@ -64,7 +64,7 @@ namespace Ayaz
             var vgo = new GameObject("Volume"); volume = vgo.AddComponent<Volume>(); volume.isGlobal = true;
             var prof = Resources.Load<VolumeProfile>("NoirProfile");
             if (prof != null) { volume.profile = Instantiate(prof); volume.profile.TryGet(out colorAdj); volume.profile.TryGet(out vignette); }
-            RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.2f, 0.2f, 0.19f);
+            RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.34f, 0.33f, 0.31f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.018f; RenderSettings.fogColor = new Color(0.07f, 0.065f, 0.06f);
         }
 
@@ -101,9 +101,25 @@ namespace Ayaz
             return b;
         }
 
+        static Sprite circle;
+        static Sprite Circle()
+        {
+            if (circle != null) return circle;
+            int n = 128; var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)) / (n / 2f);
+                float fillA = Mathf.Clamp01((0.97f - d) * 40f);
+                float ring = Mathf.Clamp01((0.97f - d) * 40f) * Mathf.Clamp01((d - 0.9f) * 40f);
+                tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Max(fillA * 0.55f, ring)));
+            }
+            tex.Apply(); circle = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f)); return circle;
+        }
+
         Button RoundBtn(Transform p, string s, Vector2 pos, float d, UnityEngine.Events.UnityAction down)
         {
-            var b = Btn(p, s, new Vector2(1, 0), pos, new Vector2(d, d), new Color(0.05f, 0.07f, 0.12f, 0.45f), () => { }, 24);
+            var b = Btn(p, s, new Vector2(1, 0), pos, new Vector2(d, d), new Color(0.08f, 0.1f, 0.16f, 0.75f), () => { }, 24);
+            b.GetComponent<Image>().sprite = Circle();
             var et = b.gameObject.AddComponent<EventTrigger>();
             var e = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown }; e.callback.AddListener(_ => down()); et.triggers.Add(e);
             return b;
@@ -135,9 +151,11 @@ namespace Ayaz
             objText = Label(hudPanel.transform, "", 30, new Vector2(0.5f, 1), new Vector2(0, -230), new Color(1, 0.95f, 0.85f), TextAnchor.MiddleCenter, 900);
             msgText = Label(hudPanel.transform, "", 42, new Vector2(0.5f, 0.62f), Vector2.zero, amber, TextAnchor.MiddleCenter, 1000);
             // touch controls
-            stickBase = (RectTransform)Panel(hudPanel.transform, "stick", new Color(1, 1, 1, 0.08f), false).transform;
+            var sb0 = Panel(hudPanel.transform, "stick", new Color(1, 1, 1, 0.16f), false); sb0.sprite = Circle(); sb0.raycastTarget = false;
+            stickBase = (RectTransform)sb0.transform;
             stickBase.anchorMin = stickBase.anchorMax = Vector2.zero; stickBase.sizeDelta = new Vector2(230, 230); stickBase.gameObject.SetActive(false);
-            stickKnob = (RectTransform)Panel(stickBase, "knob", new Color(1, 1, 1, 0.25f), false).transform; stickKnob.sizeDelta = new Vector2(100, 100);
+            var kn = Panel(stickBase, "knob", new Color(1, 1, 1, 0.45f), false); kn.sprite = Circle(); kn.raycastTarget = false;
+            stickKnob = (RectTransform)kn.transform; stickKnob.sizeDelta = new Vector2(100, 100);
             RoundBtn(hudPanel.transform, T("AĞIR\nÇEKİM", "BULLET\nTIME"), new Vector2(-330, 170), 150, () => ToggleBT());
             RoundBtn(hudPanel.transform, T("ATLA", "DIVE"), new Vector2(-150, 300), 170, () => Dive());
             RoundBtn(hudPanel.transform, T("DOLDUR", "RELOAD"), new Vector2(-330, 360), 120, () => Reload());
@@ -607,7 +625,10 @@ namespace Ayaz
             float want = lockT != null ? 2.5f : 3.1f;
             if (Physics.SphereCast(pivot, 0.25f, back, out var hit, want, 1, QueryTriggerInteraction.Ignore)) want = Mathf.Max(0.7f, hit.distance - 0.05f);
             camDist = want < camDist ? want : Mathf.Lerp(camDist, want, rdt * 2.5f);
-            cam.transform.position = pivot + back * camDist;
+            // tight spot: rise above the shoulder instead of pushing into his back
+            float tight = Mathf.Clamp01((1.5f - camDist) / 0.8f);
+            cam.transform.position = pivot + back * camDist + Vector3.up * (0.45f * tight);
+            if (tight > 0) rot = Quaternion.Euler(camPitch + 12f * tight, camYaw, 0);
             cam.transform.rotation = rot;
             bool portrait = Screen.height > Screen.width;
             cam.fieldOfView = portrait ? 78f : 60f;
